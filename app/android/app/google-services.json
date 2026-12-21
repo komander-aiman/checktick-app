@@ -1,0 +1,77 @@
+{
+  "project_info": {
+    "project_number": "1044567722925",
+    "project_id": "lab5-aimanhasan",
+    "firebase_url": "https://lab5-aimanhasan-default-rtdb.firebaseio.com",
+    "storage_bucket": "lab5-aimanhasan.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1044567722925:android:3d583f862301a4264def24",
+        "android_client_info": {
+          "package_name": "com.checktick.check_tick"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1044567722925-qvp78ddl98id8nvtotfibekad064pp7f.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBCIkbR839VnqPSF-7J8Mre1UrWdL-GWW4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1044567722925-qvp78ddl98id8nvtotfibekad064pp7f.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1044567722925:android:a45c7da3bf4e15534def24",
+        "android_client_info": {
+          "package_name": "com.example.lab5_aimanhasan"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1044567722925-g1tpjt44uvtc2fhqbn0du0dtcafh2tpb.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.lab5_aimanhasan",
+            "certificate_hash": "499633eb454463431ba049a9db465cce42914462"
+          }
+        },
+        {
+          "client_id": "1044567722925-qvp78ddl98id8nvtotfibekad064pp7f.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBCIkbR839VnqPSF-7J8Mre1UrWdL-GWW4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1044567722925-qvp78ddl98id8nvtotfibekad064pp7f.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,79 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['name', 'email', 'role'])",
+        "role": {
+          ".validate": "(newData.val() === 'lecturer' || newData.val() === 'student') && (!data.exists() || data.val() === newData.val())"
+        },
+        "name": { ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 80" }
+      }
+    },
+
+    "classes": {
+      ".indexOn": ["lecturerId"],
+      "$classId": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('users/' + auth.uid + '/role').val() === 'lecturer' && (!data.exists() || data.child('lecturerId').val() === auth.uid)",
+        ".validate": "newData.child('lecturerId').val() === auth.uid && newData.hasChildren(['name', 'code', 'radius'])",
+        "radius": { ".validate": "newData.isNumber() && newData.val() >= 10 && newData.val() <= 1000" }
+      }
+    },
+
+    "classCodes": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && !data.exists() && root.child('users/' + auth.uid + '/role').val() === 'lecturer'",
+        ".validate": "newData.isString() && $code.matches(/^[A-Z][A-Z0-9]{5}$/)"
+      }
+    },
+
+    "enrollments": {
+      "$classId": {
+        ".read": "auth != null && root.child('classes/' + $classId + '/lecturerId').val() === auth.uid",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && root.child('classes/' + $classId).exists() && root.child('users/' + auth.uid + '/role').val() === 'student'"
+        }
+      }
+    },
+
+    "userClasses": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+
+    "sessions": {
+      "$classId": {
+        ".read": "auth != null",
+        ".indexOn": ["startedAt"],
+        ".write": false
+      }
+    },
+
+    "sessionTokens": {
+      "$sessionId": {
+        ".read": "auth != null && root.child('classes/' + data.child('classId').val() + '/lecturerId').val() === auth.uid",
+        ".write": false
+      }
+    },
+
+    "attendance": {
+      "$classId": {
+        ".read": "auth != null && root.child('classes/' + $classId + '/lecturerId').val() === auth.uid",
+        ".write": false
+      }
+    },
+
+    "studentAttendance": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    }
+  }
+}

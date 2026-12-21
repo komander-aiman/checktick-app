@@ -1,0 +1,12 @@
+# Secrets
+serviceAccountKey.json
+*service-account*.json
+.env
+
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+
+# Local build cache (see build-and-install.ps1)
+.gradle/
