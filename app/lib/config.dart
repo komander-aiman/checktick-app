@@ -14,7 +14,7 @@ class AppConfig {
   /// Cloudinary: Settings > Upload > Upload presets > add an *unsigned* preset.
   static const cloudinaryCloudName = String.fromEnvironment(
     'CLOUDINARY_CLOUD_NAME',
-    defaultValue: 'YOUR_CLOUD_NAME',
+    defaultValue: 'aotxalv0',
   );
   static const cloudinaryUploadPreset = String.fromEnvironment(
     'CLOUDINARY_UPLOAD_PRESET',
