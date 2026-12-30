@@ -50,9 +50,12 @@ class _ReportScreenState extends State<ReportScreen> {
           final students = (r['students'] as List).map(asMap).toList();
           final flagged = asInt(r['flaggedCount']);
           final shown = _onlyFlagged ? students.where((s) => s['flagged'] == true).toList() : students;
-          final avg = students.isEmpty || total == 0
+          int counted(Map<String, dynamic> s) => asInt(s['countedSessions'], total);
+          // Students with every session excused have no percentage to average.
+          final rated = students.where((s) => counted(s) > 0).toList();
+          final avg = rated.isEmpty
               ? 0.0
-              : students.map((s) => asDouble(s['percent'])).reduce((a, b) => a + b) / students.length;
+              : rated.map((s) => asDouble(s['percent'])).reduce((a, b) => a + b) / rated.length;
 
           return RefreshIndicator(
             onRefresh: _refresh,
@@ -66,7 +69,7 @@ class _ReportScreenState extends State<ReportScreen> {
                 child: Row(children: [
                   _Stat(label: 'Sessions', value: '$total'),
                   _Stat(label: 'Students', value: '${students.length}'),
-                  _Stat(label: 'Average', value: total == 0 ? '—' : '${avg.toStringAsFixed(0)}%'),
+                  _Stat(label: 'Average', value: rated.isEmpty ? '—' : '${avg.toStringAsFixed(0)}%'),
                   _Stat(label: 'Below ${threshold.toStringAsFixed(0)}%', value: '$flagged', alert: flagged > 0),
                 ]),
               ),
@@ -95,7 +98,8 @@ class _ReportScreenState extends State<ReportScreen> {
                 ListTile(
                   leading: Avatar(name: '${s['name']}'),
                   title: Text('${s['name']}'),
-                  subtitle: Text('${s['studentId']} · ${s['attended']} / $total sessions'),
+                  subtitle: Text('${s['studentId']} · ${s['attended']} / ${counted(s)} sessions'
+                      '${asInt(s['excused']) > 0 ? ' · ${s['excused']} excused' : ''}'),
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -113,7 +117,7 @@ class _ReportScreenState extends State<ReportScreen> {
                         padding: const EdgeInsets.only(right: 6),
                         child: Icon(Icons.warning_amber_rounded, color: Colors.red.shade700, size: 20),
                       ),
-                    PercentChip(percent: asDouble(s['percent']), threshold: threshold, hasSessions: total > 0),
+                    PercentChip(percent: asDouble(s['percent']), threshold: threshold, hasSessions: counted(s) > 0),
                   ]),
                 ),
             ]),

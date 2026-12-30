@@ -53,13 +53,10 @@ class ClassHistoryScreen extends StatelessWidget {
                 if (!sessSnap.hasData) return const Center(child: CircularProgressIndicator());
                 final sessions = sessSnap.data!;
                 final mine = attSnap.data ?? const {};
-                final total = sessions.length;
-                final attended = sessions.where((s) => mine.containsKey(s.id)).length;
-                final pct = total == 0 ? 0.0 : 100 * attended / total;
-                final low = total > 0 && pct < AppConfig.lowAttendancePercent;
+                final summary = AttendanceSummary.from(sessions, (id) => mine[id]);
 
                 return ListView(children: [
-                  _Summary(pct: pct, attended: attended, total: total, low: low, cls: cls),
+                  _Summary(summary: summary, cls: cls),
                   const SectionHeader('Sessions'),
                   if (sessions.isEmpty)
                     const Padding(
@@ -78,34 +75,32 @@ class ClassHistoryScreen extends StatelessWidget {
   }
 
   Widget _sessionTile(SessionInfo s, Object? record) {
-    final present = record != null;
-    if (s.isActive && !present) {
+    if (s.isActive && record == null) {
       return ListTile(
         leading: const Icon(Icons.qr_code_scanner, color: Colors.orange),
         title: Text(formatMs(s.startedAt)),
         subtitle: Text('Open until ${formatMs(s.expiresAt, timeFmt)} — scan now'),
       );
     }
+    final status = AttendanceStatus.of(record);
     return ListTile(
-      leading: Icon(present ? Icons.check_circle : Icons.cancel,
-          color: present ? Colors.green.shade700 : Colors.red.shade400),
+      leading: Icon(status.icon, color: status.color),
       title: Text(formatMs(s.startedAt)),
-      subtitle: Text(present ? 'Present · checked in ${formatMs(asInt(asMap(record)['time']), timeFmt)}' : 'Absent'),
+      subtitle: Text(attendanceText(record)),
     );
   }
 }
 
 class _Summary extends StatelessWidget {
-  final double pct;
-  final int attended;
-  final int total;
-  final bool low;
+  final AttendanceSummary summary;
   final ClassInfo cls;
-  const _Summary({required this.pct, required this.attended, required this.total, required this.low, required this.cls});
+  const _Summary({required this.summary, required this.cls});
 
   @override
   Widget build(BuildContext context) {
-    final color = total == 0 ? Colors.grey : (low ? Colors.red.shade700 : Colors.green.shade700);
+    final pct = summary.percent;
+    final low = summary.hasSessions && pct < AppConfig.lowAttendancePercent;
+    final color = !summary.hasSessions ? Colors.grey : (low ? Colors.red.shade700 : Colors.green.shade700);
     return Card(
       margin: const EdgeInsets.all(16),
       child: Padding(
@@ -116,13 +111,13 @@ class _Summary extends StatelessWidget {
             height: 88,
             child: Stack(fit: StackFit.expand, children: [
               CircularProgressIndicator(
-                value: total == 0 ? 0 : pct / 100,
+                value: pct / 100,
                 strokeWidth: 8,
                 color: color,
                 backgroundColor: color.withValues(alpha: 0.15),
               ),
               Center(
-                child: Text(total == 0 ? '—' : '${pct.round()}%',
+                child: Text(!summary.hasSessions ? '—' : '${pct.round()}%',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold, color: color)),
               ),
             ]),
@@ -130,7 +125,7 @@ class _Summary extends StatelessWidget {
           const SizedBox(width: 20),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('$attended of $total sessions attended', style: Theme.of(context).textTheme.titleSmall),
+              Text('Attended ${summary.label}', style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: 4),
               Text('Lecturer: ${cls.lecturerName}'),
               if (low) ...[

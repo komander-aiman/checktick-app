@@ -4,6 +4,7 @@ import '../../config.dart';
 import '../../models.dart';
 import '../../services/db_service.dart';
 import '../../widgets/common.dart';
+import '../../widgets/mark_sheet.dart';
 
 /// Lecturer view: one student's present / absent record for every session of a class.
 class StudentHistoryScreen extends StatefulWidget {
@@ -43,6 +44,14 @@ class _StudentHistoryScreenState extends State<StudentHistoryScreen> {
             // Wait for both, otherwise everyone would briefly look absent.
             if (!sessSnap.hasData || !attSnap.hasData) return const Center(child: CircularProgressIndicator());
             return StudentHistoryList(
+              onTapSession: (s) => showMarkSheet(
+                context,
+                classId: widget.classId,
+                sessionId: s.id,
+                uid: widget.uid,
+                name: widget.name,
+                record: asMap(attSnap.data![s.id])[widget.uid],
+              ),
               uid: widget.uid,
               name: widget.name,
               studentId: widget.studentId,
@@ -64,6 +73,7 @@ class StudentHistoryList extends StatelessWidget {
 
   /// sessionId -> uid -> record
   final Map<String, dynamic> attendance;
+  final void Function(SessionInfo session)? onTapSession;
   const StudentHistoryList({
     super.key,
     required this.uid,
@@ -71,12 +81,12 @@ class StudentHistoryList extends StatelessWidget {
     required this.studentId,
     required this.sessions,
     required this.attendance,
+    this.onTapSession,
   });
 
   @override
   Widget build(BuildContext context) {
-    final total = sessions.length;
-    final attended = sessions.where((s) => asMap(attendance[s.id]).containsKey(uid)).length;
+    final summary = AttendanceSummary.from(sessions, (id) => asMap(attendance[id])[uid]);
     return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
       Card(
         margin: const EdgeInsets.all(16),
@@ -84,16 +94,16 @@ class StudentHistoryList extends StatelessWidget {
           contentPadding: const EdgeInsets.all(16),
           leading: Avatar(name: name),
           title: Text(name),
-          subtitle: Text('$studentId\n$attended of $total sessions attended'),
+          subtitle: Text('$studentId\nAttended ${summary.label}'),
           isThreeLine: true,
           trailing: PercentChip(
-            percent: total == 0 ? 0 : 100 * attended / total,
+            percent: summary.percent,
             threshold: AppConfig.lowAttendancePercent,
-            hasSessions: total > 0,
+            hasSessions: summary.hasSessions,
           ),
         ),
       ),
-      const SectionHeader('Sessions'),
+      const SectionHeader('Sessions · tap to change'),
       if (sessions.isEmpty)
         const Padding(
           padding: EdgeInsets.all(24),
@@ -105,19 +115,16 @@ class StudentHistoryList extends StatelessWidget {
 
   Widget _tile(SessionInfo s) {
     final record = asMap(attendance[s.id])[uid];
-    if (record != null) {
-      return ListTile(
-        leading: Icon(Icons.check_circle, color: Colors.green.shade700),
-        title: Text(formatMs(s.startedAt)),
-        subtitle: Text('Present · checked in ${formatMs(asInt(asMap(record)['time']), timeFmt)}'),
-      );
-    }
+    final waiting = record == null && s.isActive;
+    final status = AttendanceStatus.of(record);
     return ListTile(
-      leading: s.isActive
+      leading: waiting
           ? const Icon(Icons.hourglass_empty, color: Colors.orange)
-          : Icon(Icons.cancel, color: Colors.red.shade400),
+          : Icon(status.icon, color: status.color),
       title: Text(formatMs(s.startedAt)),
-      subtitle: Text(s.isActive ? 'Not checked in yet' : 'Absent'),
+      subtitle: Text(waiting ? 'Not checked in yet' : attendanceText(record)),
+      trailing: onTapSession == null ? null : const Icon(Icons.edit_outlined, size: 20),
+      onTap: onTapSession == null ? null : () => onTapSession!(s),
     );
   }
 }

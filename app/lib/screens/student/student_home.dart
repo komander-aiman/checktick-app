@@ -131,9 +131,7 @@ class _StudentClassCard extends StatelessWidget {
             builder: (context, attSnap) {
               final sessions = sessSnap.data ?? const [];
               final mine = attSnap.data ?? const {};
-              final total = sessions.length;
-              final attended = sessions.where((s) => mine.containsKey(s.id)).length;
-              final pct = total == 0 ? 0.0 : 100 * attended / total;
+              final summary = AttendanceSummary.from(sessions, (id) => mine[id]);
               final live = sessions.any((s) => s.isActive && !mine.containsKey(s.id));
               return Card(
                 child: ListTile(
@@ -142,9 +140,11 @@ class _StudentClassCard extends StatelessWidget {
                   title: Text(cls.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text(live
                       ? 'Attendance is open now — scan the QR!'
-                      : '${cls.lecturerName} · $attended / $total sessions'),
+                      : '${cls.lecturerName} · ${summary.label}'),
                   trailing: PercentChip(
-                      percent: pct, threshold: AppConfig.lowAttendancePercent, hasSessions: total > 0),
+                      percent: summary.percent,
+                      threshold: AppConfig.lowAttendancePercent,
+                      hasSessions: summary.hasSessions),
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(builder: (_) => ClassHistoryScreen(classId: classId, me: me)),

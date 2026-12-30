@@ -217,7 +217,7 @@ class _SessionsTab extends StatelessWidget {
               separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (_, i) {
                 final s = sessions[i];
-                final present = asMap(attendance[s.id]).length;
+                final present = asMap(attendance[s.id]).values.where((r) => AttendanceStatus.of(r).attended).length;
                 return ListTile(
                   leading: Icon(s.isActive ? Icons.qr_code_2 : Icons.event_note,
                       color: s.isActive ? Colors.green.shade700 : null),
@@ -266,7 +266,7 @@ class _StudentsTab extends StatelessWidget {
           builder: (context, sessSnap) => StreamBuilder<Map<String, dynamic>>(
             stream: DbService.classAttendance(classId),
             builder: (context, attSnap) {
-              final total = sessSnap.data?.length ?? 0;
+              final sessions = sessSnap.data ?? const <SessionInfo>[];
               final attendance = attSnap.data ?? {};
               return ListView.separated(
                 padding: const EdgeInsets.only(bottom: 96),
@@ -275,14 +275,15 @@ class _StudentsTab extends StatelessWidget {
                 itemBuilder: (_, i) {
                   final uid = students[i].key;
                   final info = asMap(students[i].value);
-                  final attended = attendance.values.where((s) => asMap(s).containsKey(uid)).length;
-                  final pct = total == 0 ? 0.0 : 100 * attended / total;
+                  final summary = AttendanceSummary.from(sessions, (id) => asMap(attendance[id])[uid]);
                   return ListTile(
                     leading: Avatar(name: '${info['name'] ?? ''}'),
                     title: Text('${info['name'] ?? ''}'),
-                    subtitle: Text('${info['studentId'] ?? ''} · $attended / $total sessions'),
+                    subtitle: Text('${info['studentId'] ?? ''} · ${summary.label}'),
                     trailing: PercentChip(
-                        percent: pct, threshold: AppConfig.lowAttendancePercent, hasSessions: total > 0),
+                        percent: summary.percent,
+                        threshold: AppConfig.lowAttendancePercent,
+                        hasSessions: summary.hasSessions),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(

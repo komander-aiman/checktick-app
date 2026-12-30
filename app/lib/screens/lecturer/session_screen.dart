@@ -7,6 +7,7 @@ import '../../models.dart';
 import '../../services/api_service.dart';
 import '../../services/db_service.dart';
 import '../../widgets/common.dart';
+import '../../widgets/mark_sheet.dart';
 
 /// Shows the session QR (while it is valid) and the live attendance list.
 class SessionScreen extends StatefulWidget {
@@ -54,6 +55,15 @@ class _SessionScreenState extends State<SessionScreen> {
     super.dispose();
   }
 
+  void _mark(String uid, String name, Object? record) => showMarkSheet(
+        context,
+        classId: widget.classId,
+        sessionId: widget.sessionId,
+        uid: uid,
+        name: name,
+        record: record,
+      );
+
   Future<void> _end() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -99,8 +109,11 @@ class _SessionScreenState extends State<SessionScreen> {
           body: StreamBuilder<Map<String, dynamic>>(
             stream: DbService.sessionAttendance(widget.classId, widget.sessionId),
             builder: (context, attSnap) {
-              final records = (attSnap.data ?? {}).entries.map((e) => asMap(e.value)).toList()
-                ..sort((a, b) => asInt(b['time']).compareTo(asInt(a['time'])));
+              final all = attSnap.data ?? const <String, dynamic>{};
+              final records = all.entries.where((e) => AttendanceStatus.of(e.value).attended).toList()
+                ..sort((a, b) => asInt(asMap(b.value)['time']).compareTo(asInt(asMap(a.value)['time'])));
+              final excused = all.entries.where((e) => AttendanceStatus.of(e.value) == AttendanceStatus.excused).toList()
+                ..sort((a, b) => '${asMap(a.value)['name']}'.toLowerCase().compareTo('${asMap(b.value)['name']}'.toLowerCase()));
               return CustomScrollView(slivers: [
                 SliverToBoxAdapter(
                   child: active
@@ -128,21 +141,47 @@ class _SessionScreenState extends State<SessionScreen> {
                     itemCount: records.length,
                     separatorBuilder: (_, _) => const Divider(height: 1),
                     itemBuilder: (_, i) {
-                      final r = records[i];
+                      final r = asMap(records[i].value);
+                      final status = AttendanceStatus.of(records[i].value);
+                      final scanned = r['distance'] != null;
                       return ListTile(
                         leading: Avatar(name: '${r['name'] ?? ''}'),
                         title: Text('${r['name'] ?? ''}'),
-                        subtitle: Text('${r['studentId'] ?? ''} · ${asDouble(r['distance']).toStringAsFixed(0)} m away'),
-                        trailing: Text(formatMs(asInt(r['time']), timeFmt)),
+                        subtitle: Text([
+                          '${r['studentId'] ?? ''}',
+                          if (status == AttendanceStatus.late) status.label,
+                          if (scanned) '${asDouble(r['distance']).toStringAsFixed(0)} m away',
+                          if (r['manual'] == true) 'set by lecturer',
+                          if (r['reason'] != null) '${r['reason']}',
+                        ].join(' · ')),
+                        trailing: scanned ? Text(formatMs(asInt(r['time']), timeFmt)) : null,
+                        onTap: () => _mark(records[i].key, '${r['name'] ?? ''}', records[i].value),
                       );
                     },
+                  ),
+                if (excused.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      SectionHeader('Excused (${excused.length})'),
+                      for (final e in excused)
+                        ListTile(
+                          leading: Avatar(name: '${asMap(e.value)['name'] ?? ''}'),
+                          title: Text('${asMap(e.value)['name'] ?? ''}'),
+                          subtitle: Text([
+                            '${asMap(e.value)['studentId'] ?? ''}',
+                            if (asMap(e.value)['reason'] != null) '${asMap(e.value)['reason']}',
+                          ].join(' · ')),
+                          trailing: Icon(AttendanceStatus.excused.icon, color: AttendanceStatus.excused.color),
+                          onTap: () => _mark(e.key, '${asMap(e.value)['name'] ?? ''}', e.value),
+                        ),
+                    ]),
                   ),
                 if (attSnap.hasData)
                   SliverToBoxAdapter(
                     child: StreamBuilder<Map<String, dynamic>>(
                       stream: _enrollments,
                       builder: (context, enrolSnap) => enrolSnap.hasData
-                          ? AbsentList(enrolled: enrolSnap.data!, present: attSnap.data!, active: active)
+                          ? AbsentList(enrolled: enrolSnap.data!, records: all, active: active, onTap: _mark)
                           : const SizedBox.shrink(),
                     ),
                   ),
@@ -156,24 +195,30 @@ class _SessionScreenState extends State<SessionScreen> {
   }
 }
 
-/// Students of the class who have no check-in for this session.
+/// Students who have no check-in for this session, or were marked absent. Tap to mark one by hand.
 class AbsentList extends StatelessWidget {
   final Map<String, dynamic> enrolled;
-  final Map<String, dynamic> present;
+  final Map<String, dynamic> records;
   final bool active;
-  const AbsentList({super.key, required this.enrolled, required this.present, required this.active});
+  final void Function(String uid, String name, Object? record)? onTap;
+  const AbsentList({super.key, required this.enrolled, required this.records, required this.active, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final missing = enrolled.entries.where((e) => !present.containsKey(e.key)).map((e) => asMap(e.value)).toList()
-      ..sort((a, b) => '${a['name']}'.toLowerCase().compareTo('${b['name']}'.toLowerCase()));
+    final missing = enrolled.entries.where((e) => AttendanceStatus.of(records[e.key]) == AttendanceStatus.absent).toList()
+      ..sort((a, b) => '${asMap(a.value)['name']}'.toLowerCase().compareTo('${asMap(b.value)['name']}'.toLowerCase()));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SectionHeader('${active ? 'Not checked in yet' : 'Absent'} (${missing.length})'),
       for (final s in missing)
         ListTile(
-          leading: Avatar(name: '${s['name'] ?? ''}'),
-          title: Text('${s['name'] ?? ''}'),
-          subtitle: Text('${s['studentId'] ?? ''}'),
+          leading: Avatar(name: '${asMap(s.value)['name'] ?? ''}'),
+          title: Text('${asMap(s.value)['name'] ?? ''}'),
+          subtitle: Text([
+            '${asMap(s.value)['studentId'] ?? ''}',
+            if (records[s.key] != null) attendanceText(records[s.key]),
+          ].join(' · ')),
+          trailing: onTap == null ? null : const Icon(Icons.edit_outlined, size: 20),
+          onTap: onTap == null ? null : () => onTap!(s.key, '${asMap(s.value)['name'] ?? ''}', records[s.key]),
         ),
     ]);
   }

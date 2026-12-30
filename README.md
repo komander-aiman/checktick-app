@@ -42,8 +42,9 @@ All need `Authorization: Bearer <Firebase ID token>` except `/health`.
 | POST | `/session/start` | `{classId, lat, lng, durationMinutes}` | class lecturer | creates session + expiring QR token, returns `qrData` |
 | POST | `/session/end` | `{classId, sessionId}` | class lecturer | closes the session early |
 | POST | `/attendance/verify` | `{qrData, lat, lng}` | enrolled student | checks token, expiry, enrolment, duplicate, GPS radius; saves attendance |
+| POST | `/attendance/mark` | `{classId, sessionId, uid, status, reason?}` | class lecturer | sets `present`, `late`, `excused` (MC) or `absent` by hand; excused sessions are not counted in the % |
 | GET | `/class/<id>/report` | `?threshold=80` | class lecturer | % per student, flags anyone below 80% |
-| GET | `/class/<id>/export` | `?format=csv` or `xlsx` | class lecturer | download attendance sheet (P/A per session) |
+| GET | `/class/<id>/export` | `?format=csv` or `xlsx` | class lecturer | download attendance sheet (P/L/E/A per session) |
 | PUT | `/class/<id>/radius` | `{radius}` (10–1000 m) | class lecturer | sets the allowed radius |
 
 Errors return `{"ok": false, "error": "<code>", "message": "..."}` with codes such as
@@ -134,3 +135,5 @@ sessionTokens/{sessionId}              token, classId                           
 attendance/{classId}/{sessionId}/{uid} name, studentId, time, distance                     (API only)
 studentAttendance/{uid}/{classId}/{sessionId}  time, distance                              (API only)
 ```
+
+Records set by the lecturer also have `status`, `reason`, `manual` and `markedAt`. No `status` means present.

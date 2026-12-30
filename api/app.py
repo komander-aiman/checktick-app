@@ -5,6 +5,7 @@ Endpoints
   POST /session/start              lecturer starts a session -> expiring QR token
   POST /session/end                lecturer ends a session early
   POST /attendance/verify          student check-in: QR token + GPS radius check
+  POST /attendance/mark            lecturer sets present / late / excused / absent by hand
   GET  /class/<id>/report          attendance % per student, flags < 80 %
   GET  /class/<id>/export          CSV (default) or Excel (?format=xlsx)
   PUT  /class/<id>/radius          lecturer sets the allowed radius in metres
@@ -21,6 +22,10 @@ Database layout (Firebase Realtime Database)
   sessionTokens/{sessionId}         token, classId          (API only)
   attendance/{classId}/{sessionId}/{uid}   name, studentId, time, distance  (API writes)
   studentAttendance/{uid}/{classId}/{sessionId}  time, distance             (API writes)
+
+Records set by the lecturer also have status, reason?, manual and markedAt, and
+have no distance unless the student had scanned. No status means "present"; no
+record means "absent". Excused sessions do not count towards a student's percentage.
 """
 from __future__ import annotations
 
@@ -43,6 +48,9 @@ MAX_RADIUS_M = 1000
 DEFAULT_SESSION_MINUTES = 10
 MAX_SESSION_MINUTES = 180
 LOW_ATTENDANCE_PERCENT = 80
+STATUSES = ("present", "late", "excused", "absent")
+STATUS_LETTERS = {"present": "P", "late": "L", "excused": "E", "absent": "A"}
+MAX_REASON_LENGTH = 200
 # Malaysia time, used only for the dates printed in exports.
 EXPORT_TZ = timezone(timedelta(hours=8))
 
@@ -60,6 +68,21 @@ def haversine_m(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     dp, dl = p2 - p1, math.radians(lng2 - lng1)
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
     return 2 * r * math.asin(math.sqrt(a))
+
+
+def attendance_status(record: dict | None) -> str:
+    if not record:
+        return "absent"
+    return record.get("status") or "present"
+
+
+def _attended(record: dict | None) -> bool:
+    return attendance_status(record) in ("present", "late")
+
+
+def _valid_key(value: str) -> bool:
+    """True if value is safe as a single database path segment."""
+    return bool(value) and not any(c in value for c in "./#$[]")
 
 
 def _number(body: dict, key: str, lo: float, hi: float) -> float:
@@ -104,7 +127,7 @@ def create_app(store, verify_token, clock=time.time) -> Flask:
         return body
 
     def lecturer_class(class_id: str) -> dict:
-        if not class_id or any(c in class_id for c in "./#$[]"):
+        if not _valid_key(class_id):
             raise ApiError(400, "bad_request", "Invalid class id")
         cls = store.get(f"classes/{class_id}")
         if not cls:
@@ -122,17 +145,25 @@ def create_app(store, verify_token, clock=time.time) -> Flask:
 
         rows = []
         for uid, info in students.items():
-            attended = [sid for sid in session_ids if uid in (attendance.get(sid) or {})]
-            percent = round(100 * len(attended) / total, 1) if total else 0.0
+            records = {sid: (attendance.get(sid) or {}).get(uid) for sid in session_ids}
+            statuses = {sid: attendance_status(rec) for sid, rec in records.items()}
+            attended = [sid for sid in session_ids if _attended(records[sid])]
+            excused = sum(1 for st in statuses.values() if st == "excused")
+            counted = total - excused
+            percent = round(100 * len(attended) / counted, 1) if counted else 0.0
             rows.append({
                 "uid": uid,
                 "name": info.get("name", ""),
                 "studentId": info.get("studentId", ""),
                 "attended": len(attended),
                 "attendedSessions": attended,
+                "statuses": statuses,
+                "reasons": {sid: rec["reason"] for sid, rec in records.items() if rec and rec.get("reason")},
+                "excused": excused,
+                "countedSessions": counted,
                 "totalSessions": total,
                 "percent": percent,
-                "flagged": total > 0 and percent < threshold,
+                "flagged": counted > 0 and percent < threshold,
             })
         rows.sort(key=lambda r: (r["name"].lower(), r["studentId"]))
         return {
@@ -140,7 +171,7 @@ def create_app(store, verify_token, clock=time.time) -> Flask:
             "totalSessions": total,
             "sessions": [
                 {"sessionId": sid, "startedAt": sessions[sid].get("startedAt"),
-                 "present": len(attendance.get(sid) or {})}
+                 "present": sum(1 for rec in (attendance.get(sid) or {}).values() if _attended(rec))}
                 for sid in session_ids
             ],
             "threshold": threshold,
@@ -237,7 +268,11 @@ def create_app(store, verify_token, clock=time.time) -> Flask:
         student = store.get(f"enrollments/{class_id}/{g.uid}")
         if not student:
             raise ApiError(403, "not_enrolled", "You have not joined this class")
-        if store.get(f"attendance/{class_id}/{session_id}/{g.uid}"):
+        existing = store.get(f"attendance/{class_id}/{session_id}/{g.uid}")
+        if existing:
+            if existing.get("manual"):
+                raise ApiError(409, "already_marked",
+                               f"Your lecturer has marked you {attendance_status(existing)} for this session")
             raise ApiError(409, "already_marked", "Your attendance is already recorded for this session")
 
         distance = haversine_m(session["lat"], session["lng"], lat, lng)
@@ -257,6 +292,46 @@ def create_app(store, verify_token, clock=time.time) -> Flask:
         return jsonify({"ok": True, "status": "present", "classId": class_id,
                         "className": (store.get(f"classes/{class_id}/name") or ""),
                         "sessionId": session_id, "time": when, "distance": round(distance, 1)}), 201
+
+    @app.post("/attendance/mark")
+    @require_auth
+    def attendance_mark():
+        body = json_body()
+        class_id = str(body.get("classId", ""))
+        session_id = str(body.get("sessionId", ""))
+        uid = str(body.get("uid", ""))
+        lecturer_class(class_id)
+        if not _valid_key(session_id) or not _valid_key(uid):
+            raise ApiError(400, "bad_request", "Invalid session or student id")
+        status = body.get("status")
+        if status not in STATUSES:
+            raise ApiError(400, "bad_request", f"'status' must be one of: {', '.join(STATUSES)}")
+        reason = body.get("reason") or ""
+        if not isinstance(reason, str) or len(reason.strip()) > MAX_REASON_LENGTH:
+            raise ApiError(400, "bad_request", f"'reason' must be text up to {MAX_REASON_LENGTH} characters")
+        reason = reason.strip()
+        if not store.get(f"sessions/{class_id}/{session_id}"):
+            raise ApiError(404, "session_not_found", "Session not found")
+
+        existing = store.get(f"attendance/{class_id}/{session_id}/{uid}") or {}
+        # A student who left the class can still have an old record corrected.
+        student = store.get(f"enrollments/{class_id}/{uid}") or existing
+        if not student:
+            raise ApiError(404, "not_enrolled", "This student is not in the class")
+
+        when = now_ms()
+        shared = {"time": existing.get("time") or when, "status": status, "manual": True, "markedAt": when}
+        if "distance" in existing:  # keep the evidence of the original scan
+            shared["distance"] = existing["distance"]
+        if reason:
+            shared["reason"] = reason
+        store.update({
+            f"attendance/{class_id}/{session_id}/{uid}": {
+                "name": student.get("name", ""), "studentId": student.get("studentId", ""), **shared},
+            f"studentAttendance/{uid}/{class_id}/{session_id}": shared,
+        })
+        return jsonify({"ok": True, "classId": class_id, "sessionId": session_id, "uid": uid,
+                        "status": status})
 
     @app.get("/class/<class_id>/report")
     @require_auth
@@ -282,12 +357,13 @@ def create_app(store, verify_token, clock=time.time) -> Flask:
             return datetime.fromtimestamp(ts / 1000, EXPORT_TZ).strftime("%d/%m/%Y %H:%M")
 
         header = ["Name", "Student ID"] + [session_label(s) for s in report["sessions"]] + \
-                 ["Attended", "Total", "Attendance %", "Below 80%"]
+                 ["Attended", "Excused", "Sessions counted", "Attendance %", "Below 80%"]
         rows = []
         for st in report["students"]:
-            marks = ["P" if s["sessionId"] in st["attendedSessions"] else "A" for s in report["sessions"]]
-            rows.append([st["name"], st["studentId"], *marks, st["attended"], st["totalSessions"],
-                         st["percent"], "YES" if st["flagged"] else ""])
+            marks = [STATUS_LETTERS[st["statuses"][s["sessionId"]]] for s in report["sessions"]]
+            rows.append([st["name"], st["studentId"], *marks, st["attended"], st["excused"],
+                         st["countedSessions"], st["percent"] if st["countedSessions"] else "",
+                         "YES" if st["flagged"] else ""])
 
         safe_name = "".join(c if c.isalnum() else "_" for c in cls.get("name", "class")).strip("_") or "class"
         filename = f"{safe_name}_attendance.{fmt}"
@@ -318,6 +394,23 @@ def create_app(store, verify_token, clock=time.time) -> Flask:
                     cell.fill = red
         ws.column_dimensions["A"].width = 28
         ws.column_dimensions["B"].width = 16
+
+        ws.append([])
+        ws.append(["P = present, L = late, E = excused (MC), A = absent. Excused sessions are not counted."])
+        reasons = wb.create_sheet("Reasons")
+        reasons.append(["Name", "Student ID", "Session", "Status", "Reason"])
+        for cell in reasons[1]:
+            cell.font = Font(bold=True)
+        for st in report["students"]:
+            for s in report["sessions"]:
+                sid = s["sessionId"]
+                if sid in st["reasons"]:
+                    reasons.append([st["name"], st["studentId"], session_label(s),
+                                    st["statuses"][sid].capitalize(), st["reasons"][sid]])
+                    # Free text: never let "=..." become a formula.
+                    reasons.cell(reasons.max_row, 5).data_type = "s"
+        for col, width in zip("ABCDE", (28, 16, 18, 12, 50)):
+            reasons.column_dimensions[col].width = width
         out = io.BytesIO()
         wb.save(out)
         return Response(out.getvalue(), headers=disposition,

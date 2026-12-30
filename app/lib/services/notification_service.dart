@@ -56,12 +56,17 @@ class NotificationService {
         }
       }, onError: (_) {}));
 
-      _subs.add(db.ref('studentAttendance/$uid/$classId').onChildAdded.listen((e) {
+      final mine = db.ref('studentAttendance/$uid/$classId');
+      void notify(DatabaseEvent e) {
         final m = asMap(e.snapshot.value);
-        if (asInt(m['time']) >= startedAfter) {
-          show('Attendance recorded ✔', 'You are marked present for $className.');
-        }
-      }, onError: (_) {}));
+        // markedAt: when a lecturer set it; time: when the student scanned.
+        if (asInt(m['markedAt'] ?? m['time']) < startedAfter) return;
+        final status = AttendanceStatus.of(m).label.toLowerCase().replaceFirst('mc', 'MC');
+        show('Attendance recorded', 'You are marked $status for $className.');
+      }
+
+      _subs.add(mine.onChildAdded.listen(notify, onError: (_) {}));
+      _subs.add(mine.onChildChanged.listen(notify, onError: (_) {}));
     }
   }
 

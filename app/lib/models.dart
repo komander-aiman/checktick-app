@@ -110,3 +110,47 @@ class SessionInfo {
     return list;
   }
 }
+
+/// How one student did in one session.
+enum AttendanceStatus {
+  present('Present'),
+  late('Late'),
+  excused('Excused (MC)'),
+  absent('Absent');
+
+  final String label;
+  const AttendanceStatus(this.label);
+
+  /// Late students still attended.
+  bool get attended => this == present || this == late;
+
+  /// QR check-ins have no status, which means present. No record means absent.
+  static AttendanceStatus of(Object? record) {
+    if (record == null) return absent;
+    final name = asMap(record)['status'];
+    return values.firstWhere((s) => s.name == name, orElse: () => present);
+  }
+}
+
+/// A student's totals for a class. Excused sessions do not count either way.
+class AttendanceSummary {
+  final int attended;
+  final int excused;
+  final int counted;
+  const AttendanceSummary({required this.attended, required this.excused, required this.counted});
+
+  /// [recordOf] returns the student's attendance record for a session id, or null.
+  factory AttendanceSummary.from(List<SessionInfo> sessions, Object? Function(String sessionId) recordOf) {
+    final statuses = sessions.map((s) => AttendanceStatus.of(recordOf(s.id))).toList();
+    final excused = statuses.where((s) => s == AttendanceStatus.excused).length;
+    return AttendanceSummary(
+      attended: statuses.where((s) => s.attended).length,
+      excused: excused,
+      counted: sessions.length - excused,
+    );
+  }
+
+  bool get hasSessions => counted > 0;
+  double get percent => hasSessions ? 100 * attended / counted : 0;
+  String get label => '$attended / $counted sessions${excused > 0 ? ' · $excused excused' : ''}';
+}

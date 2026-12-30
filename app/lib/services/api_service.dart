@@ -7,6 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
 import '../config.dart';
+import '../models.dart';
 
 class ApiException implements Exception {
   final int status;
@@ -95,6 +96,22 @@ class ApiService {
       rethrow;
     }
   }
+
+  /// Lecturer sets one student's attendance by hand.
+  static Future<void> markAttendance({
+    required String classId,
+    required String sessionId,
+    required String uid,
+    required AttendanceStatus status,
+    String reason = '',
+  }) =>
+      _send('POST', '/attendance/mark', body: {
+        'classId': classId,
+        'sessionId': sessionId,
+        'uid': uid,
+        'status': status.name,
+        'reason': reason,
+      });
 
   static Future<Map<String, dynamic>> report(String classId) =>
       _send('GET', '/class/$classId/report');

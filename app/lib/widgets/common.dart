@@ -20,6 +20,36 @@ void showSnack(BuildContext context, String message, {bool error = false}) {
     ));
 }
 
+extension AttendanceStatusStyle on AttendanceStatus {
+  IconData get icon => switch (this) {
+        AttendanceStatus.present => Icons.check_circle,
+        AttendanceStatus.late => Icons.watch_later,
+        AttendanceStatus.excused => Icons.medical_services,
+        AttendanceStatus.absent => Icons.cancel,
+      };
+
+  Color get color => switch (this) {
+        AttendanceStatus.present => Colors.green.shade700,
+        AttendanceStatus.late => Colors.orange.shade800,
+        AttendanceStatus.excused => Colors.blue.shade700,
+        AttendanceStatus.absent => Colors.red.shade400,
+      };
+}
+
+/// One line about a record, e.g. "Late · set by lecturer · Bus broke down".
+String attendanceText(Object? record) {
+  final m = asMap(record);
+  final reason = '${m['reason'] ?? ''}';
+  return [
+    AttendanceStatus.of(record).label,
+    // Only a scan has a distance; a manual record's time is when it was typed in.
+    if (record != null && (m['manual'] != true || m['distance'] != null))
+      'checked in ${formatMs(asInt(m['time']), timeFmt)}',
+    if (m['manual'] == true) 'set by lecturer',
+    if (reason.isNotEmpty) reason,
+  ].join(' · ');
+}
+
 String errorText(Object e) => e.toString().replaceFirst('Exception: ', '');
 
 class LoadingScreen extends StatelessWidget {

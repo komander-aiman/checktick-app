@@ -171,13 +171,93 @@ def test_export_csv_and_xlsx(env):
     assert r.status_code == 200 and "attachment" in r.headers["Content-Disposition"]
     lines = r.data.decode("utf-8-sig").strip().splitlines()
     assert lines[0].startswith("Name,Student ID,")
-    assert lines[1].startswith("Alice,2023000001,P,1,1,100.0")
-    assert lines[2].startswith("Bob,2023000002,A,0,1,0.0,YES")
+    assert lines[1].startswith("Alice,2023000001,P,1,0,1,100.0")
+    assert lines[2].startswith("Bob,2023000002,A,0,0,1,0.0,YES")
 
     r = client.get("/class/c1/export?format=xlsx", headers=auth("lect"))
     from openpyxl import load_workbook
     ws = load_workbook(io.BytesIO(r.data)).active
     assert ws["A2"].value == "Alice" and ws["C2"].value == "P"
+
+
+def mark(client, session_id, status, uid="s2", by="lect", **extra):
+    body = {"classId": "c1", "sessionId": session_id, "uid": uid, "status": status, **extra}
+    return client.post("/attendance/mark", json=body, headers=auth(by))
+
+
+def test_mark_creates_record_for_student_who_did_not_scan(env):
+    client, store, clock = env
+    sid = start(client).json["sessionId"]
+    clock.t += 86_400  # works after the session has closed
+    assert mark(client, sid, "excused", reason="  MC 12345 ").status_code == 200
+    rec = store.get(f"attendance/c1/{sid}/s2")
+    assert rec == {"name": "Bob", "studentId": "2023000002", "status": "excused", "reason": "MC 12345",
+                   "manual": True, "time": int(clock.t * 1000), "markedAt": int(clock.t * 1000)}
+    assert store.get(f"studentAttendance/s2/c1/{sid}/status") == "excused"
+    # A later change without a reason clears the old one.
+    mark(client, sid, "present")
+    assert "reason" not in store.get(f"attendance/c1/{sid}/s2")
+
+
+def test_mark_keeps_original_scan_details(env):
+    client, store, clock = env
+    d = start(client).json
+    checkin(client, "s1", d["qrData"])
+    scanned = store.get(f"attendance/c1/{d['sessionId']}/s1")
+    clock.t += 60
+    mark(client, d["sessionId"], "late", uid="s1")
+    rec = store.get(f"attendance/c1/{d['sessionId']}/s1")
+    assert (rec["time"], rec["distance"], rec["status"]) == (scanned["time"], scanned["distance"], "late")
+
+
+def test_marked_absent_cannot_scan_again(env):
+    client, store, _ = env
+    d = start(client).json
+    mark(client, d["sessionId"], "absent", uid="s1")
+    r = checkin(client, "s1", d["qrData"])
+    assert r.status_code == 409 and "absent" in r.json["message"]
+    assert store.get(f"attendance/c1/{d['sessionId']}/s1/status") == "absent"
+
+
+def test_mark_rejects_bad_requests(env):
+    client, store, _ = env
+    sid = start(client).json["sessionId"]
+    assert mark(client, sid, "excused", by="s2").status_code == 403
+    assert mark(client, sid, "holiday").status_code == 400
+    assert mark(client, sid, "present", uid="").status_code == 400
+    assert mark(client, sid, "present", uid="s1/name").status_code == 400
+    assert mark(client, "", "present").status_code == 400
+    assert mark(client, "nope", "present").json["error"] == "session_not_found"
+    assert mark(client, sid, "present", uid="stranger").json["error"] == "not_enrolled"
+    assert mark(client, sid, "excused", reason="x" * 201).status_code == 400
+    assert mark(client, sid, "excused", reason=5).status_code == 400
+    assert store.get(f"attendance/c1/{sid}") is None
+
+
+def test_statuses_in_report_and_export(env):
+    client, _, clock = env
+    sids = []
+    for _ in range(4):
+        sids.append(start(client).json["sessionId"])
+        clock.t += 3600
+    for sid, status in zip(sids, ("present", "late", "excused", "absent")):
+        mark(client, sid, status, reason="=1+1" if status == "excused" else "")
+        mark(client, sid, "excused", uid="s1")
+    r = client.get("/class/c1/report", headers=auth("lect")).json
+    alice, bob = r["students"]
+    assert (bob["attended"], bob["excused"], bob["countedSessions"], bob["percent"]) == (2, 1, 3, 66.7)
+    assert bob["flagged"] and not alice["flagged"]  # all excused: nothing to flag
+    assert [s["present"] for s in r["sessions"]] == [1, 1, 0, 0]
+
+    csv_lines = client.get("/class/c1/export", headers=auth("lect")).data.decode("utf-8-sig").splitlines()
+    assert csv_lines[1] == "Alice,2023000001,E,E,E,E,0,4,0,,"
+    assert csv_lines[2] == "Bob,2023000002,P,L,E,A,2,1,3,66.7,YES"
+
+    from openpyxl import load_workbook
+    wb = load_workbook(io.BytesIO(client.get("/class/c1/export?format=xlsx", headers=auth("lect")).data))
+    row = [c.value for c in wb["Reasons"][2]]
+    assert row[0] == "Bob" and row[3:] == ["Excused", "=1+1"]
+    assert wb["Reasons"]["E2"].data_type == "s"
 
 
 def test_haversine():
