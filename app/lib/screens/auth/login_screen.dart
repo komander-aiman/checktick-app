@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/auth_service.dart';
 import '../../widgets/common.dart';
+import '../../widgets/password_field.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -16,7 +17,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _busy = false;
-  bool _hide = true;
 
   @override
   void dispose() {
@@ -89,19 +89,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     validator: (v) => (v == null || !v.contains('@')) ? 'Enter your email' : null,
                   ),
                   const SizedBox(height: 16),
-                  TextFormField(
+                  PasswordField(
                     controller: _password,
-                    obscureText: _hide,
                     autofillHints: const [AutofillHints.password],
-                    decoration: InputDecoration(
-                      labelText: 'Password',
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      suffixIcon: IconButton(
-                        icon: Icon(_hide ? Icons.visibility : Icons.visibility_off),
-                        onPressed: () => setState(() => _hide = !_hide),
-                      ),
-                    ),
-                    onFieldSubmitted: (_) => _login(),
+                    onSubmitted: (_) => _login(),
                     validator: (v) => (v == null || v.isEmpty) ? 'Enter your password' : null,
                   ),
                   Align(
@@ -116,7 +107,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         : const Text('Log in'),
                   ),
                   const SizedBox(height: 16),
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     const Text("Don't have an account?"),
                     TextButton(
                       onPressed: () =>

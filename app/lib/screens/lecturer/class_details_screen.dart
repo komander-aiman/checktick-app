@@ -7,8 +7,10 @@ import '../../services/api_service.dart';
 import '../../services/db_service.dart';
 import '../../services/location_service.dart';
 import '../../widgets/common.dart';
+import '../../widgets/export_sheet.dart';
 import 'report_screen.dart';
 import 'session_screen.dart';
+import 'student_history_screen.dart';
 
 class ClassDetailsScreen extends StatefulWidget {
   final String classId;
@@ -120,13 +122,18 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
               title: Text(cls.name, overflow: TextOverflow.ellipsis),
               actions: [
                 IconButton(
-                  tooltip: 'Report & export',
+                  tooltip: 'Download attendance',
+                  icon: const Icon(Icons.download),
+                  onPressed: () => showExportSheet(context, classId: cls.id, className: cls.name),
+                ),
+                IconButton(
+                  tooltip: 'Report',
                   icon: const Icon(Icons.insert_chart_outlined),
                   onPressed: () => Navigator.push(
                       context, MaterialPageRoute(builder: (_) => ReportScreen(classId: cls.id, className: cls.name))),
                 ),
               ],
-              bottom: const TabBar(tabs: [Tab(text: 'Sessions'), Tab(text: 'Students')]),
+              bottom: const TabBar(tabs: [Tab(text: 'History'), Tab(text: 'Students')]),
             ),
             floatingActionButton: FloatingActionButton.extended(
               onPressed: _starting ? null : () => _startSession(cls),
@@ -276,6 +283,17 @@ class _StudentsTab extends StatelessWidget {
                     subtitle: Text('${info['studentId'] ?? ''} · $attended / $total sessions'),
                     trailing: PercentChip(
                         percent: pct, threshold: AppConfig.lowAttendancePercent, hasSessions: total > 0),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => StudentHistoryScreen(
+                          classId: classId,
+                          uid: uid,
+                          name: '${info['name'] ?? ''}',
+                          studentId: '${info['studentId'] ?? ''}',
+                        ),
+                      ),
+                    ),
                   );
                 },
               );

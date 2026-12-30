@@ -31,6 +31,8 @@ class _SessionScreenState extends State<SessionScreen> {
   String? _qrData;
   Timer? _ticker;
   bool _ending = false;
+  // Kept here because the countdown rebuilds this screen every second.
+  late final _enrollments = DbService.enrollments(widget.classId);
 
   @override
   void initState() {
@@ -135,6 +137,15 @@ class _SessionScreenState extends State<SessionScreen> {
                       );
                     },
                   ),
+                if (attSnap.hasData)
+                  SliverToBoxAdapter(
+                    child: StreamBuilder<Map<String, dynamic>>(
+                      stream: _enrollments,
+                      builder: (context, enrolSnap) => enrolSnap.hasData
+                          ? AbsentList(enrolled: enrolSnap.data!, present: attSnap.data!, active: active)
+                          : const SizedBox.shrink(),
+                    ),
+                  ),
                 const SliverToBoxAdapter(child: SizedBox(height: 32)),
               ]);
             },
@@ -142,6 +153,29 @@ class _SessionScreenState extends State<SessionScreen> {
         );
       },
     );
+  }
+}
+
+/// Students of the class who have no check-in for this session.
+class AbsentList extends StatelessWidget {
+  final Map<String, dynamic> enrolled;
+  final Map<String, dynamic> present;
+  final bool active;
+  const AbsentList({super.key, required this.enrolled, required this.present, required this.active});
+
+  @override
+  Widget build(BuildContext context) {
+    final missing = enrolled.entries.where((e) => !present.containsKey(e.key)).map((e) => asMap(e.value)).toList()
+      ..sort((a, b) => '${a['name']}'.toLowerCase().compareTo('${b['name']}'.toLowerCase()));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SectionHeader('${active ? 'Not checked in yet' : 'Absent'} (${missing.length})'),
+      for (final s in missing)
+        ListTile(
+          leading: Avatar(name: '${s['name'] ?? ''}'),
+          title: Text('${s['name'] ?? ''}'),
+          subtitle: Text('${s['studentId'] ?? ''}'),
+        ),
+    ]);
   }
 }
 

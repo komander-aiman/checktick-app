@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models.dart';
 import '../../services/auth_service.dart';
 import '../../widgets/common.dart';
+import '../../widgets/password_field.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -93,17 +94,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 validator: (v) => (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
               ),
               const SizedBox(height: 16),
-              TextFormField(
+              PasswordField(
                 controller: _password,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'Password', prefixIcon: Icon(Icons.lock_outline)),
+                autofillHints: const [AutofillHints.newPassword],
                 validator: (v) => (v == null || v.length < 6) ? 'At least 6 characters' : null,
               ),
               const SizedBox(height: 16),
-              TextFormField(
+              PasswordField(
                 controller: _confirm,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'Confirm password', prefixIcon: Icon(Icons.lock_outline)),
+                label: 'Confirm password',
+                autofillHints: const [AutofillHints.newPassword],
                 validator: (v) => v != _password.text ? 'Passwords do not match' : null,
               ),
               const SizedBox(height: 24),

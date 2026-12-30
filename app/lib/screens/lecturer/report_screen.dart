@@ -1,14 +1,12 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../models.dart';
 import '../../services/api_service.dart';
 import '../../widgets/common.dart';
+import '../../widgets/export_sheet.dart';
+import 'student_history_screen.dart';
 
-/// Attendance % per student from `GET /class/<id>/report`, plus CSV / Excel export.
+/// Attendance % per student from `GET /class/<id>/report`, plus the attendance download.
 class ReportScreen extends StatefulWidget {
   final String classId;
   final String className;
@@ -21,7 +19,6 @@ class ReportScreen extends StatefulWidget {
 class _ReportScreenState extends State<ReportScreen> {
   late Future<Map<String, dynamic>> _report;
   bool _onlyFlagged = false;
-  String? _exporting;
 
   @override
   void initState() {
@@ -32,27 +29,6 @@ class _ReportScreenState extends State<ReportScreen> {
   Future<void> _refresh() async {
     setState(() => _report = ApiService.report(widget.classId));
     await _report.catchError((_) => <String, dynamic>{});
-  }
-
-  Future<void> _export(String format) async {
-    setState(() => _exporting = format);
-    try {
-      final (name, bytes) = await ApiService.export(widget.classId, format: format);
-      final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/$name');
-      await file.writeAsBytes(bytes, flush: true);
-      if (!mounted) return;
-      final box = context.findRenderObject() as RenderBox?;
-      await SharePlus.instance.share(ShareParams(
-        files: [XFile(file.path)],
-        subject: '${widget.className} attendance',
-        sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
-      ));
-    } catch (e) {
-      if (mounted) showSnack(context, errorText(e), error: true);
-    } finally {
-      if (mounted) setState(() => _exporting = null);
-    }
   }
 
   @override
@@ -96,23 +72,11 @@ class _ReportScreenState extends State<ReportScreen> {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Row(children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _exporting != null ? null : () => _export('csv'),
-                      icon: _exporting == 'csv' ? const _Spinner() : const Icon(Icons.description_outlined),
-                      label: const Text('Export CSV'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _exporting != null ? null : () => _export('xlsx'),
-                      icon: _exporting == 'xlsx' ? const _Spinner() : const Icon(Icons.table_chart_outlined),
-                      label: const Text('Export Excel'),
-                    ),
-                  ),
-                ]),
+                child: OutlinedButton.icon(
+                  onPressed: () => showExportSheet(context, classId: widget.classId, className: widget.className),
+                  icon: const Icon(Icons.download),
+                  label: const Text('Download attendance'),
+                ),
               ),
               SectionHeader(
                 'Students',
@@ -132,6 +96,17 @@ class _ReportScreenState extends State<ReportScreen> {
                   leading: Avatar(name: '${s['name']}'),
                   title: Text('${s['name']}'),
                   subtitle: Text('${s['studentId']} · ${s['attended']} / $total sessions'),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => StudentHistoryScreen(
+                        classId: widget.classId,
+                        uid: '${s['uid']}',
+                        name: '${s['name']}',
+                        studentId: '${s['studentId']}',
+                      ),
+                    ),
+                  ),
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                     if (s['flagged'] == true)
                       Padding(
@@ -147,13 +122,6 @@ class _ReportScreenState extends State<ReportScreen> {
       ),
     );
   }
-}
-
-class _Spinner extends StatelessWidget {
-  const _Spinner();
-  @override
-  Widget build(BuildContext context) =>
-      const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2));
 }
 
 class _Stat extends StatelessWidget {
