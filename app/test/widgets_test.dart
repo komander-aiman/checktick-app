@@ -3,6 +3,8 @@ import 'package:check_tick/screens/auth/login_screen.dart';
 import 'package:check_tick/screens/auth/register_screen.dart';
 import 'package:check_tick/screens/lecturer/session_screen.dart';
 import 'package:check_tick/screens/lecturer/student_history_screen.dart';
+import 'package:check_tick/theme.dart';
+import 'package:check_tick/widgets/campus_background.dart';
 import 'package:check_tick/widgets/common.dart';
 import 'package:check_tick/widgets/export_sheet.dart';
 import 'package:check_tick/widgets/mark_sheet.dart';
@@ -120,6 +122,19 @@ void main() {
     expect(selected('Late'), isTrue);
     expect(selected('Excused (MC)'), isFalse);
     expect(find.textContaining('will not count'), findsNothing);
+  });
+
+  testWidgets('every page has its own campus background', (t) async {
+    await t.pumpWidget(MaterialApp(theme: buildAppTheme(), home: const LoginScreen()));
+    expect(find.byType(CampusBackground), findsOneWidget);
+    await t.ensureVisible(find.text('Register'));
+    await t.tap(find.text('Register'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.byType(CampusBackground), findsNWidgets(2)); // both pages, mid-transition
+    await t.pumpAndSettle();
+    expect(find.byType(CampusBackground), findsOneWidget);
+    expect(find.text('Create account'), findsOneWidget);
   });
 
   testWidgets('export sheet offers both formats, save and share', (t) async {

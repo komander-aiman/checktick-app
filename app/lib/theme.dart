@@ -1,12 +1,14 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
-/// Check&Tick colours: navy, purple and gold on a light grey page.
+import 'widgets/campus_background.dart';
+
+/// Check&Tick colours: navy, purple and gold.
 class AppColors {
   static const navy = Color(0xFF002E6E);
   static const purple = Color(0xFF592BCA);
   static const blue = Color(0xFF1A66E0);
   static const gold = Color(0xFFFDB913);
-  static const page = Color(0xFFF3F5FA);
   static const border = Color(0xFFDEE2EC);
 
   /// Starts navy so it blends into the app bar above it.
@@ -39,7 +41,15 @@ ThemeData buildAppTheme() {
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    scaffoldBackgroundColor: AppColors.page,
+    // Every page gets its campus background from the transitions below.
+    scaffoldBackgroundColor: Colors.transparent,
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: CampusTransitionsBuilder(PredictiveBackPageTransitionsBuilder()),
+      TargetPlatform.iOS: CampusTransitionsBuilder(CupertinoPageTransitionsBuilder()),
+      TargetPlatform.windows: CampusTransitionsBuilder(ZoomPageTransitionsBuilder()),
+      TargetPlatform.macOS: CampusTransitionsBuilder(CupertinoPageTransitionsBuilder()),
+      TargetPlatform.linux: CampusTransitionsBuilder(ZoomPageTransitionsBuilder()),
+    }),
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.navy,
       foregroundColor: Colors.white,
