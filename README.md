@@ -52,7 +52,7 @@ Errors return `{"ok": false, "error": "<code>", "message": "..."}` with codes su
 
 ## Setup
 
-### 1. Firebase (Aiman)
+### 1. Firebase 
 
 1. Create a project at <https://console.firebase.google.com> (Spark / free plan).
 2. **Authentication** → Sign-in method → enable **Email/Password**.
@@ -69,13 +69,13 @@ Errors return `{"ok": false, "error": "<code>", "message": "..."}` with codes su
 6. Project settings → **Service accounts** → *Generate new private key*. That JSON is for the API only.
    **Never commit it** and never put it in the app.
 
-### 2. Cloudinary (Syaamin)
+### 2. Cloudinary
 
 1. Sign up free at <https://cloudinary.com>.
 2. Settings → Upload → **Upload presets** → Add preset → Signing mode **Unsigned**, name it `checktick_unsigned`.
 3. Put your cloud name in `app/lib/config.dart` (`CLOUDINARY_CLOUD_NAME`).
 
-### 3. API on Render (Firdaus)
+### 3. API on Render 
 
 Run locally first:
 ```powershell
