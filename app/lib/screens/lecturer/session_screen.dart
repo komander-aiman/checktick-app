@@ -103,7 +103,11 @@ class _SessionScreenState extends State<SessionScreen> {
             title: Text(widget.className, overflow: TextOverflow.ellipsis),
             actions: [
               if (active)
-                TextButton(onPressed: _ending ? null : _end, child: const Text('End')),
+                TextButton(
+                  onPressed: _ending ? null : _end,
+                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                  child: const Text('End'),
+                ),
             ],
           ),
           body: StreamBuilder<Map<String, dynamic>>(

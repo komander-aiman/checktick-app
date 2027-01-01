@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../models.dart';
 import '../screens/profile_screen.dart';
+import '../theme.dart';
 
 final dateTimeFmt = DateFormat('EEE, d MMM yyyy · h:mm a');
 final timeFmt = DateFormat('h:mm a');
@@ -69,7 +70,10 @@ class LoadingScreen extends StatelessWidget {
 
 class Logo extends StatelessWidget {
   final double size;
-  const Logo({super.key, this.size = 72});
+
+  /// For use on the dark header.
+  final bool light;
+  const Logo({super.key, this.size = 72, this.light = false});
 
   @override
   Widget build(BuildContext context) {
@@ -78,12 +82,16 @@ class Logo extends StatelessWidget {
       Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(color: scheme.primary, borderRadius: BorderRadius.circular(size / 4)),
-        child: Icon(Icons.qr_code_2, color: scheme.onPrimary, size: size * 0.62),
+        decoration: BoxDecoration(
+          color: light ? Colors.white : scheme.primary,
+          borderRadius: BorderRadius.circular(size / 4),
+          border: Border.all(color: AppColors.gold, width: 3),
+        ),
+        child: Icon(Icons.qr_code_2, color: light ? scheme.primary : scheme.onPrimary, size: size * 0.62),
       ),
       const SizedBox(height: 12),
       Text('Check&Tick',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: light ? Colors.white : scheme.primary)),
     ]);
   }
 }

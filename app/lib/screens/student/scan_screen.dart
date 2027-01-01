@@ -3,6 +3,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../services/api_service.dart';
 import '../../services/location_service.dart';
+import '../../theme.dart';
 import '../../widgets/common.dart';
 
 /// Scans the session QR (Google ML Kit barcode scanning via mobile_scanner on
@@ -136,7 +137,7 @@ class _ScanScreenState extends State<ScanScreen> {
             width: 260,
             height: 260,
             decoration: BoxDecoration(
-              border: Border.all(color: Colors.white, width: 3),
+              border: Border.all(color: AppColors.gold, width: 3),
               borderRadius: BorderRadius.circular(24),
             ),
           ),

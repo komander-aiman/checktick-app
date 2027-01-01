@@ -7,6 +7,7 @@ import '../../config.dart';
 import '../../models.dart';
 import '../../services/db_service.dart';
 import '../../services/notification_service.dart';
+import '../../widgets/brand.dart';
 import '../../widgets/common.dart';
 import 'class_history_screen.dart';
 import 'scan_screen.dart';
@@ -78,7 +79,7 @@ class _StudentHomeState extends State<StudentHome> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Hi, ${widget.me.name.split(' ').first}'),
+        title: const Text('Check&Tick'),
         actions: [
           IconButton(tooltip: 'Join class', icon: const Icon(Icons.group_add_outlined), onPressed: _joinClass),
           ProfileButton(me: widget.me),
@@ -89,24 +90,32 @@ class _StudentHomeState extends State<StudentHome> {
         icon: const Icon(Icons.qr_code_scanner),
         label: const Text('Scan attendance'),
       ),
-      body: StreamBuilder<List<String>>(
-        stream: _classIds,
-        builder: (context, snap) {
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-          final ids = snap.data!;
-          if (ids.isEmpty) {
-            return EmptyState(
-              icon: Icons.school_outlined,
-              title: 'You have not joined a class',
-              subtitle: 'Ask your lecturer for the class code, then tap the join button above.',
-            );
-          }
-          return ListView.builder(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
-            itemCount: ids.length,
-            itemBuilder: (_, i) => _StudentClassCard(classId: ids[i], me: widget.me),
-          );
-        },
+      body: Column(
+        children: [
+          HomeHeader(me: widget.me),
+          const SectionHeader('My classes'),
+          Expanded(
+            child: StreamBuilder<List<String>>(
+              stream: _classIds,
+              builder: (context, snap) {
+                if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+                final ids = snap.data!;
+                if (ids.isEmpty) {
+                  return EmptyState(
+                    icon: Icons.school_outlined,
+                    title: 'You have not joined a class',
+                    subtitle: 'Ask your lecturer for the class code, then tap the join button above.',
+                  );
+                }
+                return ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 96),
+                  itemCount: ids.length,
+                  itemBuilder: (_, i) => _StudentClassCard(classId: ids[i], me: widget.me),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -133,21 +142,22 @@ class _StudentClassCard extends StatelessWidget {
               final mine = attSnap.data ?? const {};
               final summary = AttendanceSummary.from(sessions, (id) => mine[id]);
               final live = sessions.any((s) => s.isActive && !mine.containsKey(s.id));
-              return Card(
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  leading: CircleAvatar(child: Text(cls.name.isEmpty ? '?' : cls.name[0])),
-                  title: Text(cls.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text(live
-                      ? 'Attendance is open now — scan the QR!'
-                      : '${cls.lecturerName} · ${summary.label}'),
-                  trailing: PercentChip(
-                      percent: summary.percent,
-                      threshold: AppConfig.lowAttendancePercent,
-                      hasSessions: summary.hasSessions),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => ClassHistoryScreen(classId: classId, me: me)),
+              return ClassCard(
+                classId: classId,
+                name: cls.name,
+                highlight: live,
+                subtitle: Text(
+                  live ? 'Attendance is open now — scan the QR!' : '${cls.lecturerName} · ${summary.label}',
+                ),
+                trailing: PercentChip(
+                  percent: summary.percent,
+                  threshold: AppConfig.lowAttendancePercent,
+                  hasSessions: summary.hasSessions,
+                ),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ClassHistoryScreen(classId: classId, me: me),
                   ),
                 ),
               );

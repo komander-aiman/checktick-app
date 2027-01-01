@@ -10,6 +10,7 @@ import 'screens/student/student_home.dart';
 import 'services/api_service.dart';
 import 'services/auth_service.dart';
 import 'services/notification_service.dart';
+import 'theme.dart';
 import 'widgets/common.dart';
 
 Future<void> main() async {
@@ -33,18 +34,10 @@ class CheckTickApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFF0E9F6E));
     return MaterialApp(
       title: 'Check&Tick',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: scheme,
-        useMaterial3: true,
-        inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
-        filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-        ),
-      ),
+      theme: buildAppTheme(),
       home: setupError == null ? const AuthGate() : SetupErrorScreen(error: setupError!),
     );
   }

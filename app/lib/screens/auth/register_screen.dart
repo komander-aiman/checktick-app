@@ -56,64 +56,75 @@ class _RegisterScreenState extends State<RegisterScreen> {
       appBar: AppBar(title: const Text('Create account')),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _form,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('I am a', style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(height: 8),
-              SegmentedButton<UserRole>(
-                segments: const [
-                  ButtonSegment(value: UserRole.student, label: Text('Student'), icon: Icon(Icons.school)),
-                  ButtonSegment(value: UserRole.lecturer, label: Text('Lecturer'), icon: Icon(Icons.co_present)),
-                ],
-                selected: {_role},
-                onSelectionChanged: (s) => setState(() => _role = s.first),
-              ),
-              const SizedBox(height: 20),
-              TextFormField(
-                controller: _name,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Full name', prefixIcon: Icon(Icons.person_outline)),
-                validator: (v) => (v == null || v.trim().length < 2) ? 'Enter your name' : null,
-              ),
-              if (_role == UserRole.student) ...[
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _studentId,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Student ID', prefixIcon: Icon(Icons.badge_outlined)),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter your student ID' : null,
+          padding: const EdgeInsets.all(16),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Form(
+                key: _form,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('I am a', style: Theme.of(context).textTheme.titleSmall),
+                    const SizedBox(height: 8),
+                    SegmentedButton<UserRole>(
+                      segments: const [
+                        ButtonSegment(value: UserRole.student, label: Text('Student'), icon: Icon(Icons.school)),
+                        ButtonSegment(value: UserRole.lecturer, label: Text('Lecturer'), icon: Icon(Icons.co_present)),
+                      ],
+                      selected: {_role},
+                      onSelectionChanged: (s) => setState(() => _role = s.first),
+                    ),
+                    const SizedBox(height: 20),
+                    TextFormField(
+                      controller: _name,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(labelText: 'Full name', prefixIcon: Icon(Icons.person_outline)),
+                      validator: (v) => (v == null || v.trim().length < 2) ? 'Enter your name' : null,
+                    ),
+                    if (_role == UserRole.student) ...[
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _studentId,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Student ID',
+                          prefixIcon: Icon(Icons.badge_outlined),
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter your student ID' : null,
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _email,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.email_outlined)),
+                      validator: (v) => (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
+                    ),
+                    const SizedBox(height: 16),
+                    PasswordField(
+                      controller: _password,
+                      autofillHints: const [AutofillHints.newPassword],
+                      validator: (v) => (v == null || v.length < 6) ? 'At least 6 characters' : null,
+                    ),
+                    const SizedBox(height: 16),
+                    PasswordField(
+                      controller: _confirm,
+                      label: 'Confirm password',
+                      autofillHints: const [AutofillHints.newPassword],
+                      validator: (v) => v != _password.text ? 'Passwords do not match' : null,
+                    ),
+                    const SizedBox(height: 24),
+                    FilledButton(
+                      onPressed: _busy ? null : _register,
+                      child: _busy
+                          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Text('Register'),
+                    ),
+                  ],
                 ),
-              ],
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _email,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.email_outlined)),
-                validator: (v) => (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
               ),
-              const SizedBox(height: 16),
-              PasswordField(
-                controller: _password,
-                autofillHints: const [AutofillHints.newPassword],
-                validator: (v) => (v == null || v.length < 6) ? 'At least 6 characters' : null,
-              ),
-              const SizedBox(height: 16),
-              PasswordField(
-                controller: _confirm,
-                label: 'Confirm password',
-                autofillHints: const [AutofillHints.newPassword],
-                validator: (v) => v != _password.text ? 'Passwords do not match' : null,
-              ),
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: _busy ? null : _register,
-                child: _busy
-                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Register'),
-              ),
-            ]),
+            ),
           ),
         ),
       ),
